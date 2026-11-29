@@ -33,8 +33,20 @@ from src.simulation.constants import PHI_MAX, V_FREE
 
 
 def kappa_free_space(phi_max: float = PHI_MAX) -> float:
-    """kappa_A in free space, mm / (s N), so that kappa_A phi_max ~= V_FREE."""
-    raise NotImplementedError("TODO: kappa_free_space")
+    """
+    Calculate the free-space force-to-velocity gain.
+    
+    Input:
+        phi_max: Maximum force magnitude in newtons.
+    
+    Output:kappa_A in free space, mm / (s N), so that kappa_A phi_max ~= V_FREE."""
+    
+    #Just check that the force is pos and finite
+    if not np.isfinite(phi_max) or phi_max <= 0:
+        raise ValueError("Maximum force must be finite and positive")
+    
+    #Does mm / (s * N) = V/N
+    return V_FREE / phi_max
 
 
 def speed_limit(structure, d: float) -> float:
