@@ -79,10 +79,23 @@ def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan
 
 def motion_fraction(t: float, plan: ApproachPlan) -> float:
     """
+    Calculate the fraction of the approach motion completed
+    
     input:  t -- time since the start of the move (s); plan -- from plan_approach
     output: s(t), from 0 (t <= 0) rising smoothly to exactly 1 (t >= plan.T)
     """
-    raise NotImplementedError("TODO: motion_fraction")
+    #Time must be positive
+    if plan.T <= 0:
+        raise ValueError("Motion duration must be positive")
+    
+    #Needs to be between 0 and 1
+    u = float(np.clip(t / plan.T, 0.0, 1.0))
+    
+    #Anything that has a 100% completion, and the derivative adds up to 0
+    #TODO: Maybe change this later?
+    s = 3*u**2 - 2*u**3
+    
+    return s
 
 
 def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.ndarray:
