@@ -29,17 +29,19 @@ import numpy as np
 
 from src.simulation.constants import PHI_MAX, V_FREE
 
-# TODO: your design parameters go here (and get explained in the notebook)
+# TODO: your design parameters go here (and get explained in the notebook) (CHANGE LATER)
+TUBE_SPEED = 10
+SPEED_MARGIN = 0.8
+BRAKE_ACCEL = 10
 
 
 def kappa_free_space(phi_max: float = PHI_MAX) -> float:
     """
-    Calculate the free-space force-to-velocity gain.
+    Calculate the force-to-velocity gain
     
-    Input:
-        phi_max: Maximum force magnitude in newtons.
+    Input: phi_max: Maximum force magnitude in newtons.
     
-    Output:kappa_A in free space, mm / (s N), so that kappa_A phi_max ~= V_FREE."""
+    Output: kappa_A in free space, mm / (s N), so that kappa_A phi_max ~= V_FREE."""
     
     #Just check that the force is pos and finite
     if not np.isfinite(phi_max) or phi_max <= 0:
@@ -51,10 +53,31 @@ def kappa_free_space(phi_max: float = PHI_MAX) -> float:
 
 def speed_limit(structure, d: float) -> float:
     """
+    Calculate a speed cap based on distance from the structure
+    
     input:  structure -- a src.simulation.anatomy.Structure; d -- distance D_S of the tip from it (mm)
     output: v_S(d), the maximum tool-tip speed (mm/s) that structure allows at that distance
     """
-    raise NotImplementedError("TODO: speed_limit")
+    
+    #Make sure that the distance isn't infinite
+    if not np.isfinite(d):
+        raise ValueError("Distance must be finite")
+    
+    #If the structure is outside the distance, then appose no reduciton as 
+    if d > structure.d_range:
+        return V_FREE
+    
+    #The tube has no finite v_safe
+    if not np.isfinite(structure.v_safe):
+        return TUBE_SPEED
+    
+    near_speed = min(SPEED_MARGIN * structure.v_safe, TUBE_SPEED)
+    
+    extra_distance = max(d - structure.d_safe, 0.0)
+    
+    speed = np.sqrt(near_speed**2 + 2 * BRAKE_ACCEL * extra_distance)
+    
+    return float(min(speed, TUBE_SPEED))
 
 
 def kappa_structure(structure, d: float, phi_max: float = PHI_MAX) -> float:
