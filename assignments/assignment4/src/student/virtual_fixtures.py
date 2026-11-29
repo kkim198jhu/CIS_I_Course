@@ -98,7 +98,40 @@ def structure_constraints(scene, p_R, J_p):
             fast the tip may use up the clearance it has.
             Return np.zeros((0, 6)), np.zeros(0) if no structure is in range.
     """
-    raise NotImplementedError("TODO: structure_constraints")
+    #Initialize variables
+    p_R = np.asarray(p_R, dtype=float).reshape(3)
+    J_p = np.asarray(J_p, dtype=float).reshape(3, 6)
+    
+    G = []
+    h = []
+    
+    #Go through each structure
+    for structure in scene.structures:
+        #Handles different objects
+        d = structure.distance_at(p_R)
+        
+        #If not in the range, then we skip
+        if d > structure.d_range:
+            continue
+        
+        #Find gradient to see movement
+        gradient = structure.gradient_at(p_R)
+        
+        #Change in clearance
+        row = -(gradient @ J_p)
+        
+        #Give us the allowed reduction
+        ar = (CLEARANCE_FRACTION * (d - MIN_CLEARANCE))
+        
+        #Add it
+        G.append(row)
+        h.append(ar)
+    
+    #Make sure it isn't nothing
+    if len(G) == 0:
+        return np.zeros((0, 6)), np.zeros(0)
+    
+    return np.array(G), np.array(h)
 
 
 def centering_bias(scene, p_R) -> np.ndarray:
