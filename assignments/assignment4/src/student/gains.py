@@ -101,4 +101,19 @@ def kappa_combined(structures, distances, phi_max: float = PHI_MAX) -> float:
     output: the single gain the admittance law uses at this tip position
             (hint: which structure should win?)
     """
-    raise NotImplementedError("TODO: kappa_combined")
+    #Make sure that they are equal
+    if len(structures) != len(distances):
+        raise ValueError("Each structure needs a matching distance")
+    
+    #Start with the free-space gain
+    gain = kappa_free_space(phi_max)
+    
+    #Pair each structure with its distance
+    for structure, d in zip(structures, distances):
+        structure_gain = kappa_structure(structure, d, phi_max)
+        
+        #Calculate that structure’s gain
+        if structure_gain < gain:
+            gain = structure_gain
+    
+    return float(gain)
