@@ -67,22 +67,32 @@ def speed_limit(structure, d: float) -> float:
     if d > structure.d_range:
         return V_FREE
     
-    #The tube has no finite v_safe
+    #Check if v_safe has been intialized as it's default is inf
     if not np.isfinite(structure.v_safe):
         return TUBE_SPEED
     
+    #Calculate the speed requested
     near_speed = min(SPEED_MARGIN * structure.v_safe, TUBE_SPEED)
     
+    #Find how much distance we actually have before entering the "safe zone"
     extra_distance = max(d - structure.d_safe, 0.0)
     
+    #Calculate the braking speed
+    #speed^2 = near_speed^2 + 2 x acceleration x distance
     speed = np.sqrt(near_speed**2 + 2 * BRAKE_ACCEL * extra_distance)
     
+    #Make sure that it's within the cap
     return float(min(speed, TUBE_SPEED))
 
 
 def kappa_structure(structure, d: float, phi_max: float = PHI_MAX) -> float:
     """kappa_S(d) = v_S(d) / phi_max"""
-    raise NotImplementedError("TODO: kappa_structure")
+    #Make sure that it's pos and finite
+    if not np.isfinite(phi_max) or phi_max <= 0:
+        raise ValueError("Maximum force must be finite and positive")
+    
+    #Gets the speed limit and divide by max as in doc string
+    return speed_limit(structure, d) / phi_max
 
 
 def kappa_combined(structures, distances, phi_max: float = PHI_MAX) -> float:
