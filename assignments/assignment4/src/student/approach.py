@@ -155,18 +155,45 @@ def motion_fraction(t: float, plan: ApproachPlan) -> float:
 def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.ndarray:
     """
     One period of Step 3 for the approach.
-
+    
     input:  state    -- RobotState (q, qdot, ...)
             F_RT     -- current tool pose;  J_RT -- its body Jacobian (6x6)
             F_target -- where the tool should be at the end of this period
             limits, dt
     output: dq (6,), the joint increment to command (the loop sends dq / dt)
-
+    
     Typical form:  min || eta_desired - J_RT dq ||^2  s.t. joint motion bounds,
     with eta_desired from tools.pose_error_body(F_RT, F_target). Think about how
     to weight rotation (radians) against translation (mm).
     """
-    raise NotImplementedError("TODO: approach_step")
+    #Finds the desired tool motion
+    eta = pose_error_body(F_RT, F_target)
+    
+    #Gets the bounds of the joints
+    lb, ub = joint_motion_bounds(state.q, state.qdot, limits, dt)
+    
+    #Choose because of 1.5 mm positional erro
+    rotation_scale = 150.0
+    
+    problem = LsqProblem(6)
+    
+    #Look in solver.py for this. It create the optimization problem. Add the rotation as the objective
+    problem.add_objective(J_RT[:3, :], eta[:3], weight=rotation_scale**2, name="rotation")
+    
+    #Add the translation objective
+    problem.add_objective(J_RT[3:, :], eta[3:],name="translation")
+    
+    #Apply joint bounds
+    problem.set_bounds(lb, ub)
+    
+    #Solve the problem automatically with the provided code
+    result = problem.solve()
+    
+    #If failed gets the reason why
+    if not result.success:
+        raise RuntimeError("Failed: " + result.message)
+    
+    return result.x
 
 
 # =====================================================================
