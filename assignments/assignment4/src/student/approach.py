@@ -66,15 +66,69 @@ def interpolate_pose(F_start: Frame, F_goal: Frame, s: float) -> Frame:
 
 def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan:
     """
+    Estimate an approach duration from the sampled joint path
+    
     input:  robot   -- RobotSim (robot.limits, robot.tool_inv_kins(F, seed) are useful)
             F_start -- current tool pose; F_goal -- target tool pose; q_start -- current joints
     output: an ApproachPlan whose profile s(t) respects the joint limits.
-
+    
     Hint: along the path the joints follow q(s), so
         qdot = q'(s) sdot,     qddot = q'(s) sddot + q''(s) sdot^2.
     Sampling q(s) with inverse kinematics gives you q' and q''.
     """
-    raise NotImplementedError("TODO: plan_approach")
+    
+    #Get the joint limits and choose planning settings
+    limits = robot.limits
+    n_samples = 101
+    time_margin = 1.25
+    
+    #Create fractions along the path
+    fractions = np.linspace(0.0, 1.0, n_samples)
+    
+    #Initialize the joint values
+    joint_values = np.zeros((n_samples, 6))
+    joint_values[0] = np.asarray(q_start, dtype=float).reshape(6)
+    
+    
+    #Find the joint config at each remaining sample
+    for i in range(1, n_samples):
+        #Calculates the desired tool pose at the current fraction
+        F = interpolate_pose(F_start, F_goal, fractions[i])
+        
+        #Finds the joint values that produce the F pose
+        joint_values[i] = robot.tool_inv_kins(F, seed=joint_values[i - 1])
+    
+    #Make sure that all joints are within the range
+    if (np.any(joint_values < limits.q_min - 1e-6) or np.any(joint_values > limits.q_max + 1e-6)):
+        raise ValueError("Approach path leaves the joint limits")
+    
+    #Gets the gradient to see how joints change along the path
+    dq_ds = np.gradient(joint_values, fractions, axis=0, edge_order=2)
+    
+    #Checks the curvature and finds how that changes along the path (second degree deriv)
+    d2q_ds2 = np.gradient(dq_ds, fractions, axis=0, edge_order=2)
+    
+    #Find the largest derivative of the 1st and 2nd along the point
+    max_first = np.max(np.abs(dq_ds), axis=0)
+    max_second = np.max(np.abs(d2q_ds2), axis=0)
+    
+    #Calculate a duration based on velocity limits (g)
+    #joint velocity = dq/ds × ds/dt
+    #maximum ds/dt = 1.5 / T
+    time_velocity = np.max(1.5 * max_first / limits.qd_max)
+    
+    #Calculate a duration based on acceleration limits
+    #joint acceleration = dq/ds x d²s/dt² + d²q/ds² x (ds/dt)²
+    #maximum |d²s/dt²| = 6 / T²
+    #maximum (ds/dt)²  = 1.5² / T² = 2.25 / T²
+    time_acceleration = np.max(np.sqrt((6 * max_first + 2.25 * max_second) / limits.qdd_max))
+    
+    #Choose the longer duration + add a margin and then round. Done!
+    T = time_margin * max(time_velocity, time_acceleration, robot.dt)
+    T = float(np.ceil(T / robot.dt) * robot.dt)
+    
+    return ApproachPlan(F_start, F_goal, T)
+
 
 
 def motion_fraction(t: float, plan: ApproachPlan) -> float:
