@@ -43,7 +43,34 @@ def desired_tip_motion(phi_R, p_R, scene, dt, phi_max: float = PHI_MAX) -> np.nd
             centering bias), times dt. Make sure the bias can't push the speed
             over the limit your gains impose.
     """
-    raise NotImplementedError("TODO: desired_tip_motion")
+    #Put it into 3 element array
+    phi_R = np.asarray(phi_R, dtype=float).reshape(3)
+    p_R = np.asarray(p_R, dtype=float).reshape(3)
+    
+    #Check that time and make sure that it's pos and finite
+    if not np.isfinite(dt) or dt <= 0:
+        raise ValueError("dt must be finite and positive")
+    
+    #Add the centering force to the hand force
+    force = phi_R + centering_bias(scene, p_R)
+    
+    #limit the force
+    magnitude = np.linalg.norm(force)
+    if magnitude > phi_max:
+        force = force * phi_max / magnitude
+    
+    #Find the distances and choose the current gain 
+    distances = scene.distances(p_R)
+    gain_now = kappa_combined(scene.structures, distances, phi_max)
+    
+    #Like in MLDL look ahead and then decide to go or not
+    lookahead = gain_now * phi_max * dt
+    gain = kappa_combined(scene.structures, distances - lookahead, phi_max)
+    
+    #Force -> displacement and then return
+    dp_desired = gain * force * dt
+    
+    return dp_desired
 
 
 def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) -> np.ndarray:
@@ -54,7 +81,7 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
             scene -- anatomy;  dp_desired -- from desired_tip_motion (robot coordinates)
             limits, dt
     output: dq (6,)
-
+    
     Things to put in the problem:
     * tip motion should match dp_desired -- note J_RT gives epsilon in TOOL
       coordinates; rotate by R_RT to get robot coordinates,
@@ -62,7 +89,50 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     * structure_constraints() and joint_motion_bounds(),
     * a fallback if the solver reports failure (what is a safe command then?).
     """
-    raise NotImplementedError("TODO: cooperative_step")
+    #Get the tool's rot and trans
+    R, p = frame_Rp(F_RT)
+    
+    #Intialize variables
+    J_RT = np.asarray(J_RT, dtype=float).reshape(6, 6)
+    dp_desired = np.asarray(dp_desired, dtype=float).reshape(3)
+    
+    #Express in robot coords
+    J_p = R @ J_RT[3:, :]
+    
+    #Get the upper and lower bound and constraints
+    lb, ub = joint_motion_bounds(state.q, state.qdot, limits, dt)
+    G, h = structure_constraints(scene, p, J_p)
+    
+    #Calculate the orientation correction
+    rotation_error = rot_log(R.T @ scene.F_tube.R.matrix)
+    rotation_step = 2.0 * dt * rotation_error
+    
+    #Create an optimization problem with six unknowns
+    problem = LsqProblem(6)
+    #This is what to aim for 
+    problem.add_objective(J_p, dp_desired, name="tip motion")
+    
+    #Requirements it must satisfy
+    problem.add_equality(J_RT[:3, :], rotation_step, name="upright tool")
+    problem.add_inequality(G, h, name="structures")
+    problem.set_bounds(lb, ub)
+    
+    result = problem.solve()
+    
+    #If it doesn't work, then the backup has dq as close to 0 as possible
+    if not result.success:
+        fallback = LsqProblem(6)
+        fallback.add_objective(np.eye(6), np.zeros(6), name="reduce motion")
+        fallback.add_equality(J_RT[:3, :], rotation_step, name="upright tool")
+        fallback.add_inequality(G, h, name="structures")
+        fallback.set_bounds(lb, ub)
+        result = fallback.solve()
+    
+    #If it doesn't work again, then gg 
+    if not result.success:
+        raise RuntimeError("Not working: " + result.message)
+    
+    return result.x
 
 
 # =====================================================================
