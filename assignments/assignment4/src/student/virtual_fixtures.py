@@ -142,4 +142,18 @@ def centering_bias(scene, p_R) -> np.ndarray:
             the tube axis is the tube z axis). It is added to the hand force in
             the admittance law, so keep it well below phi_max or it will fight the user.
     """
-    raise NotImplementedError("TODO: centering_bias")
+    #Express the tip’s position in tube coordinates
+    p_tube = scene.to_tube(p_R)
+    
+    #Create a force toward the centerline and the force total strength
+    force_tube = np.array([-CENTERING_GAIN * p_tube[0], -CENTERING_GAIN * p_tube[1], 0.0])
+    magnitude = np.linalg.norm(force_tube)
+    
+    #Caps the force
+    if magnitude > MAX_CENTERING_FORCE:
+        force_tube = force_tube * MAX_CENTERING_FORCE / magnitude
+    
+    #Express it in robot coords
+    force_R = scene.F_tube.R.matrix @ force_tube
+    
+    return force_R
