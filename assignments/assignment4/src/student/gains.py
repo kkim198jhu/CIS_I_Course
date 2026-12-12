@@ -30,9 +30,9 @@ import numpy as np
 from src.simulation.constants import PHI_MAX, V_FREE
 
 # TODO: your design parameters go here (and get explained in the notebook) (CHANGE LATER)
-TUBE_SPEED = 10
-SPEED_MARGIN = 0.8
-BRAKE_ACCEL = 10
+TUBE_SPEED = 14.25
+SPEED_MARGIN = 0.95
+BRAKE_ACCEL = 20
 
 
 def kappa_free_space(phi_max: float = PHI_MAX) -> float:

@@ -15,9 +15,9 @@ import numpy as np
 
 # TODO: your design parameters (minimum clearances, gains, ...) go here
 LIMIT_MARGIN = 0.999999
-MIN_CLEARANCE = 0.1
+MIN_CLEARANCE = 0.19
 CENTERING_GAIN = 0.1
-MAX_CENTERING_FORCE = 0.5
+MAX_CENTERING_FORCE = 0.7
 CLEARANCE_FRACTION = 0.2
 
 

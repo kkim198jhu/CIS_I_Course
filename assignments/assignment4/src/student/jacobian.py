@@ -50,13 +50,13 @@ def jacobian_RW(q) -> np.ndarray:
     Ry = Rot('y', q[4]).matrix
     Rz = Rot('z', q[5]).matrix
     
-    #Gets the rotation matrix
+    #Gets the rotation matrixhe 
     R = Rx @ Ry @ Rz
     
-    #Note that the the 5th's axis is affect by the 4th and the 6th is affect by the 5th and the 4th
+    #Note that the the 5th's axis is affect by the 4th and the 6th is affect by the 5th and the 4th (in the robot frame)
     axes = [np.array([1.0, 0.0, 0.0]), Rx @ np.array([0.0, 1.0, 0.0]), Rx @ Ry @ np.array([0.0, 0.0, 1.0])]
     
-    #From assignment 100 meters away from the rotated x direction = lever arm (look above in the file docstring)
+    #From assignment 100 mm away from the rotated x direction = lever arm (look above in the file docstring) pwe
     lever_arm = R @ np.array([100.0, 0.0, 0.0])
     
     #Intialize it
@@ -68,7 +68,7 @@ def jacobian_RW(q) -> np.ndarray:
     #Put the rotation value on the 4th, 5th, and 6th value
     for j in range(3):
         axis = axes[j]
-        #Gets current joint’s rotation axis, which it expresses it in robot coords
+        #Gets current joint’s rotation axis, which it expresses in the wrist frame
         J[:3, j + 3] = R.T @ axis
         
         #How does the rot. changes the position of the wrist origin
